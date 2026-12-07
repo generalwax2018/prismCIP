@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 LABEL org.opencontainers.image.source="https://github.com/generalwax2018/prismCIP" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.description="NERC CIP low impact compliance for small utilities"
