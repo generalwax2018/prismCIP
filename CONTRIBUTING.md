@@ -21,8 +21,8 @@ python -m uvicorn app.main:app --reload
 pytest -q
 ```
 
-CI runs the tests on Python 3.12 and 3.13, starts the app against Postgres, audits dependencies and CodeQL (code scanning) also runs on every pull request. A
-pull request needs all of them green.
+CI runs the tests on Python 3.12 and 3.13, starts the app against Postgres, audits dependencies and builds the
+Docker image; CodeQL code scanning runs too. A pull request needs all of them green.
 
 ## Ground rules
 
