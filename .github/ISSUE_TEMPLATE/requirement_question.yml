@@ -1,0 +1,12 @@
+name: Requirement or catalog question
+description: A requirement summary, due-date rule or RSAW mapping looks wrong
+labels: [catalog]
+body:
+  - type: input
+    id: req
+    attributes: {label: "Requirement (e.g. CIP-003-9 Att1 S6.2)"}
+    validations: {required: true}
+  - type: textarea
+    id: issue
+    attributes: {label: "What looks wrong, and what does the standard or your Regional Entity say?"}
+    validations: {required: true}

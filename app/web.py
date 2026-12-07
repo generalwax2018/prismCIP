@@ -1,4 +1,5 @@
 """Shared template setup and small form helpers."""
+import os
 from datetime import date, datetime
 from pathlib import Path
 
@@ -10,6 +11,11 @@ from .auth import csrf_token
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.globals["app_name"] = "PrismCIP"
+# AGPL-3.0 section 13: people using PrismCIP over a network must be offered its source. Point this at your fork if
+# you run a modified copy.
+templates.env.globals["source_url"] = os.environ.get("PRISMCIP_SOURCE_URL",
+                                                     "https://github.com/generalwax2018/prismCIP")
+templates.env.globals["demo_mode"] = os.environ.get("PRISMCIP_DEMO", "0") == "1"
 
 
 def nav_counts(user) -> dict:
