@@ -1,7 +1,6 @@
 # PrismCIP
 
 [![CI](https://github.com/generalwax2018/prismCIP/actions/workflows/ci.yml/badge.svg)](https://github.com/generalwax2018/prismCIP/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/generalwax2018/prismCIP/actions/workflows/codeql.yml/badge.svg)](https://github.com/generalwax2018/prismCIP/actions/workflows/codeql.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
 **Open-source NERC CIP low impact compliance for small utilities** — co-ops, municipal utilities and small
