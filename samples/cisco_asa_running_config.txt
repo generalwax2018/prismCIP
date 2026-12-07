@@ -1,0 +1,46 @@
+: Saved
+:
+: Serial Number: FCH0000X000
+: Hardware:   ASA5506, 4096 MB RAM
+:
+ASA Version 9.16(4)
+!
+hostname south-sub-fw
+!
+interface GigabitEthernet1/1
+ nameif outside
+ security-level 0
+!
+interface GigabitEthernet1/2
+ nameif substation
+ security-level 100
+!
+object network SCADA-MASTER
+ host 10.20.0.10
+object network RTU-SOUTH
+ host 10.40.1.20
+object-group service DNP3 tcp
+ port-object eq 20000
+time-range VENDOR-WINDOW
+ periodic weekdays 08:00 to 17:00
+!
+access-list outside_in remark SCADA master polls the south substation RTU over DNP3
+access-list outside_in extended permit tcp object SCADA-MASTER object RTU-SOUTH object-group DNP3
+access-list outside_in extended permit ip any any
+access-list outside_in extended permit tcp any host 10.40.1.30 eq 22 log disable
+access-list outside_in extended permit tcp host 10.20.0.15 host 10.40.1.31 eq 443 inactive
+access-list outside_in extended deny ip any any log
+access-list VENDOR_RELAY remark Relay Pros: relay settings over SSH, approved windows only
+access-list VENDOR_RELAY extended permit tcp any object RTU-SOUTH eq 22 time-range VENDOR-WINDOW
+access-list VENDOR_OEM extended permit ip any 10.40.1.0 255.255.255.0
+!
+access-group outside_in in interface outside
+!
+group-policy GP-VENDOR-RELAY internal
+group-policy GP-VENDOR-RELAY attributes
+ vpn-filter value VENDOR_RELAY
+group-policy GP-VENDOR-OEM internal
+group-policy GP-VENDOR-OEM attributes
+ vpn-filter value VENDOR_OEM
+!
+: end

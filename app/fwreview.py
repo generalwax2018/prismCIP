@@ -1,7 +1,7 @@
 """Firewall rule review for CIP-003 Attachment 1, Section 3.1 (and the 6.x detection controls on vendor paths).
 
-Reads a FortiGate configuration backup ("config firewall policy" blocks) or a Palo Alto PAN-OS / Panorama XML
-configuration (security rulebase), and flags permit rules an auditor would question: any-to-any, any source or
+Reads a FortiGate configuration backup ("config firewall policy" blocks), a Palo Alto PAN-OS / Panorama XML
+configuration (security rulebase) or a Cisco ASA / Firepower Threat Defense running config (access-list ACEs), and flags permit rules an auditor would question: any-to-any, any source or
 destination, any service or application, no stated reason, logging off, and vendor VPN rules without threat
 inspection or always on. Read-only: configs are parsed as data and never executed. Other brands can be added as
 parsers that return the same Rule list.
@@ -12,7 +12,7 @@ import re
 import shlex
 from dataclasses import dataclass, field
 
-VPN_HINTS = ("ssl.root", "ssl.", "vpn", "ipsec", "dialup", "vendor", "remote", "globalprotect", "gp-")
+VPN_HINTS = ("ssl.root", "ssl.", "vpn", "ipsec", "dialup", "vendor", "remote", "globalprotect", "gp-", "anyconnect")
 
 
 @dataclass
@@ -181,8 +181,160 @@ def parse_any(text: str) -> tuple[str, list[Rule]]:
         return "FortiGate", parse_fortigate_policies(text)
     if looks_like_panos(text):
         return "PAN-OS", parse_panos_rules(text)
-    raise ValueError("That doesn't look like a FortiGate backup or a PAN-OS XML configuration.")
+    if looks_like_asa(text):
+        return ("Cisco FTD" if ("NGFW Version" in text or "CSM_FW_ACL_" in text) else "Cisco ASA"), \
+            parse_asa_rules(text)
+    raise ValueError("That doesn't look like a FortiGate backup, a PAN-OS XML configuration or a Cisco ASA / FTD "
+                     "running config.")
 
 
 def looks_like_fortigate(text: str) -> bool:
     return bool(re.search(r"^\s*config firewall policy\s*$", text, re.M))
+
+
+# --- Cisco ASA / Firepower Threat Defense ----------------------------------------------------------------------
+
+_ASA_PROTO_ALL = {"ip"}
+
+
+def looks_like_asa(text: str) -> bool:
+    return bool(re.search(r"^access-list \S+ (extended|advanced) (permit|deny|trust) ", text, re.M)) and \
+        bool(re.search(r"^(ASA Version|: Saved|access-group |hostname |NGFW Version)", text, re.M))
+
+
+def _asa_addr(tok: list[str], i: int) -> tuple[list[str], int]:
+    """One address spec starting at tok[i]: any / any4 / any6 / host X / object N / object-group N /
+    interface N / X MASK. Returns (values, next index)."""
+    t = tok[i] if i < len(tok) else ""
+    if t in ("any", "any4", "any6"):
+        return ["any"], i + 1
+    if t in ("host", "object", "object-group", "interface", "object-group-user", "user", "user-group",
+             "security-group", "object-group-security"):
+        return [f"{t} {tok[i + 1]}" if t != "host" else tok[i + 1]], i + 2
+    if re.match(r"^[\d.:a-fA-F/]+$", t) and i + 1 < len(tok) and re.match(r"^[\d.]+$", tok[i + 1]):
+        return [f"{t} {tok[i + 1]}"], i + 2
+    return [t], i + 1
+
+
+def _asa_port(tok: list[str], i: int) -> tuple[list[str], int]:
+    t = tok[i] if i < len(tok) else ""
+    if t in ("eq", "lt", "gt", "neq"):
+        return [f"{t} {tok[i + 1]}"], i + 2
+    if t == "range":
+        return [f"range {tok[i + 1]}-{tok[i + 2]}"], i + 3
+    if t == "object-group" and i + 1 < len(tok) and _asa_port_group(tok[i + 1]):
+        return [f"object-group {tok[i + 1]}"], i + 2
+    return [], i
+
+
+_PORT_GROUPS: set[str] = set()
+
+
+def _asa_port_group(name: str) -> bool:
+    return name in _PORT_GROUPS
+
+
+def parse_asa_rules(text: str) -> list[Rule]:
+    """Permit/deny ACEs from an ASA `show running-config` or an FTD running config (FMC-generated
+    `advanced` ACEs). Interfaces come from `access-group` bindings; ACLs used as AnyConnect `vpn-filter`s are
+    treated as vendor/VPN paths."""
+    lines = text.splitlines()
+    _PORT_GROUPS.clear()
+    for ln in lines:
+        m = re.match(r"^object-group service (\S+)(?:\s+(tcp|udp|tcp-udp))?\s*$", ln)
+        if m and m.group(2):  # protocol-specific port groups are used in the port position
+            _PORT_GROUPS.add(m.group(1))
+    bound: dict[str, list[str]] = {}
+    for ln in lines:
+        m = re.match(r"^access-group (\S+) (in|out) interface (\S+)", ln)
+        if m:
+            bound.setdefault(m.group(1), []).append(m.group(3))
+        m = re.match(r"^access-group (\S+) global", ln)
+        if m:
+            bound.setdefault(m.group(1), []).append("any")
+    # group-policy X attributes / vpn-filter value ACL: the ACL is scoped to the users of that group policy.
+    vpn_filters: dict[str, list[str]] = {}
+    policy = None
+    for ln in lines:
+        m = re.match(r"^group-policy (\S+) attributes", ln)
+        if m:
+            policy = m.group(1)
+            continue
+        if ln and not ln.startswith(" "):
+            policy = None
+        m = re.match(r"^\s+vpn-filter value (\S+)", ln)
+        if m:
+            vpn_filters.setdefault(m.group(1), []).append(policy or "group-policy")
+    inspected = bool(re.search(r"^\s*(sfr fail-(open|close)|ips (inline|promiscuous))", text, re.M)) or \
+        "NGFW Version" in text or "CSM_FW_ACL_" in text
+    rules: list[Rule] = []
+    remarks: dict[str, list[str]] = {}
+    counters: dict[str, int] = {}
+    for ln in lines:
+        m = re.match(r"^access-list (\S+) remark (.*)$", ln)
+        if m:
+            remarks.setdefault(m.group(1), []).append(m.group(2).strip())
+            continue
+        m = re.match(r"^access-list (\S+) (extended|advanced) (permit|deny|trust) (.*)$", ln)
+        if not m:
+            continue
+        acl, action, rest = m.group(1), m.group(3), m.group(4)
+        tok = rest.split()
+        counters[acl] = counters.get(acl, 0) + 1
+        attrs: dict[str, list[str]] = {}
+        rule_id = None
+        if "rule-id" in tok:
+            k = tok.index("rule-id")
+            rule_id = tok[k + 1] if k + 1 < len(tok) else None
+            tok = tok[:k] + tok[k + 2:]
+        # protocol: name, number, or object/object-group service
+        if tok and tok[0] in ("object", "object-group"):
+            proto, i = [f"{tok[0]} {tok[1]}"], 2
+        else:
+            proto, i = [tok[0] if tok else "ip"], 1
+        srcintf = dstintf = None
+        if i < len(tok) and tok[i] == "ifc":
+            srcintf, i = tok[i + 1], i + 2
+        src, i = _asa_addr(tok, i)
+        _sp, i = _asa_port(tok, i)
+        if i < len(tok) and tok[i] == "ifc":
+            dstintf, i = tok[i + 1], i + 2
+        dst, i = _asa_addr(tok, i)
+        dport, i = _asa_port(tok, i)
+        tail = tok[i:]
+        if proto[0] in _ASA_PROTO_ALL | {"tcp", "udp", "tcp-udp"} and not dport:
+            service = ["ALL"]  # every port of the protocol
+        else:
+            service = [p for p in [proto[0] if proto[0] not in _ASA_PROTO_ALL else ""] + dport if p] or ["ALL"]
+        name = ""
+        notes = remarks.pop(acl, [])
+        for r_ in notes:
+            n = re.match(r"rule-id \d+: L7 RULE: (.+)$", r_)
+            if n:
+                name = n.group(1).strip()
+        comments = [r_ for r_ in notes if not re.match(r"rule-id \d+: (ACCESS POLICY|L7 RULE|L4 RULE)", r_)]
+        intfs = [srcintf] if srcintf else bound.get(acl, [])
+        if acl in vpn_filters:
+            intfs = intfs + ["vpn-filter"]
+            attrs["groups"] = vpn_filters[acl]
+        attrs.update({
+            "name": [name] if name else [],
+            "srcintf": intfs,
+            "dstintf": [dstintf] if dstintf else [],
+            "srcaddr": src, "dstaddr": dst, "service": service,
+            "action": ["accept" if action in ("permit", "trust") else "deny"],
+            "comments": [" ".join(comments)] if comments else [],
+        })
+        if "inactive" in tail:
+            attrs["status"] = ["disable"]
+        if "log" in tail and tail[tail.index("log") + 1:tail.index("log") + 2] == ["disable"]:
+            attrs["logtraffic"] = ["disable"]
+        if "event-log" in tail and tail[tail.index("event-log") + 1:tail.index("event-log") + 2] == ["none"]:
+            attrs["logtraffic"] = ["disable"]
+        if "time-range" in tail:
+            attrs["schedule"] = [tail[tail.index("time-range") + 1]]
+        if inspected and action == "permit":
+            attrs["utm-status"] = ["enable"]
+        rid = f"{acl} #{counters[acl]}" + (f" (rule-id {rule_id})" if rule_id else "")
+        rules.append(Rule(id=rid, attrs={k: v for k, v in attrs.items() if v}))
+    return rules

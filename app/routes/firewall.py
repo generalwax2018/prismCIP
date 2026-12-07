@@ -23,7 +23,7 @@ async def firewall_review(aid: int, request: Request, user: User = Depends(edito
     f = await request.form()
     up = f.get("file")
     if not isinstance(up, UploadFile) or not up.filename:
-        return redirect(f"/assets/{aid}", "Choose a FortiGate configuration backup.", request)
+        return redirect(f"/assets/{aid}", "Choose a firewall configuration file (FortiGate, PAN-OS, Cisco ASA or FTD).", request)
     data = await up.read(MAX_CFG + 1)
     if len(data) > MAX_CFG:
         return redirect(f"/assets/{aid}", "Config is larger than 10 MB.", request)

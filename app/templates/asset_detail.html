@@ -23,7 +23,7 @@
 {% else %}<div class="card muted">No vendor access paths for this asset.</div>{% endif %}
 {% if user.role != 'viewer' and a.routable_external %}
 <div class="card mt1"><h3 class="mt0">Firewall rule review (Section 3.1)</h3>
-<p class="small muted">Upload this site's FortiGate configuration backup. The rules are checked for any-to-any access, missing reasons, logging off, and vendor rules without inspection. The report is filed as evidence.</p>
+<p class="small muted">Upload this site's firewall config: a FortiGate backup, a Palo Alto PAN-OS XML export, or a Cisco ASA / FTD running config. The rules are checked for any-to-any access, missing reasons, logging off, and vendor rules without inspection. The report is filed as evidence.</p>
 <form method="post" action="/assets/{{ a.id }}/firewall" enctype="multipart/form-data" class="stack">{{ csrf_field() }}
 <input type="file" name="file" required><div class="actions"><button class="secondary">Review rules</button></div></form></div>
 {% endif %}
