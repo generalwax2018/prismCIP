@@ -102,3 +102,64 @@ def test_ai_rsaw_and_plan_suggestions_need_a_person(ai_server):
             assert not db.query(Narrative).filter_by(key="plan:s1_method", body=Fake.reply).count()
         assert c.post("/ai/plan/not-a-section", data=dict(csrf=_csrf(c, "/plan/edit"))).status_code == 404
         c.post("/settings/ai", data=dict(csrf=_csrf(c, "/settings")))  # off again for later tests
+
+
+# --- Local (OpenAI-compatible) provider -------------------------------------------------------------------------
+
+class _LocalH(BaseHTTPRequestHandler):
+    calls: list = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        _LocalH.calls.append((self.path, body, self.headers.get("authorization")))
+        out = json.dumps({"choices": [{"message": {"role": "assistant",
+                                                   "content": "<think>scratch</think>We log every vendor session."}}]}
+                         ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+
+def test_local_provider_uses_chat_completions(monkeypatch):
+    from app import ai
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _LocalH)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.delenv("PRISMCIP_AI_API_KEY", raising=False)
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        monkeypatch.setenv("PRISMCIP_AI_PROVIDER", "local")
+        monkeypatch.setenv("PRISMCIP_AI_API", f"http://127.0.0.1:{srv.server_port}")
+        monkeypatch.delenv("PRISMCIP_AI_MODEL", raising=False)
+        assert not ai.server_configured()          # a local model must be named
+        monkeypatch.setenv("PRISMCIP_AI_MODEL", "llama3.3:70b")
+        assert ai.server_configured()
+        assert "stay on your network" in ai.describe()
+        assert ai.complete("Draft something") == "We log every vendor session."
+        path, body, auth = _LocalH.calls[-1]
+        assert path == "/v1/chat/completions"
+        assert body["model"] == "llama3.3:70b" and body["messages"][0]["role"] == "system"
+        assert auth is None                        # no key configured, none sent
+    finally:
+        srv.shutdown()
+
+
+def test_local_provider_http_only_on_private_addresses(monkeypatch):
+    from app import ai
+    monkeypatch.setenv("PRISMCIP_AI_PROVIDER", "local")
+    monkeypatch.setenv("PRISMCIP_AI_MODEL", "m")
+    for ok in ("http://10.0.5.20:11434", "http://192.168.1.4:8000", "http://localhost:11434", "https://llm.example.com"):
+        monkeypatch.setenv("PRISMCIP_AI_API", ok)
+        assert ai._base() == ok
+    for bad in ("http://llm.example.com", "http://8.8.8.8:11434", "http://169.254.169.254", "ftp://10.0.0.1"):
+        monkeypatch.setenv("PRISMCIP_AI_API", bad)
+        with pytest.raises(ai.AIError):
+            ai._base()
+    monkeypatch.setenv("PRISMCIP_AI_PROVIDER", "anthropic")
+    monkeypatch.setenv("PRISMCIP_AI_API", "http://10.0.5.20:11434")
+    with pytest.raises(ai.AIError):                # the hosted provider never goes over plain http off-box
+        ai._base()
