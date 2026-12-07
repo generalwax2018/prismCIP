@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "_macros.html" import pill, icon with context %}
+{% block title %}{{ org.name }} · audit view{% endblock %}
+{% macro tone(st) %}{{ {'Current':'ok','Documented':'ok','Not applicable':'neutral','Due soon':'warn','Gap':'bad','Overdue':'bad','No evidence':'bad'}.get(st, 'neutral') }}{% endmacro %}
+{% block bare %}
+<main class="auditor-view stack">
+<header class="head"><div><h1>{{ org.name }}</h1>
+<p class="sub">Read-only audit view{% if org.ncr_id %} · {{ org.ncr_id }}{% endif %}{% if org.regional_entity %} · {{ org.regional_entity }}{% endif %}{% if org.audit_period_start %} · audit period {{ org.audit_period_start }} to {{ org.audit_period_end }}{% endif %}.
+Link for {{ link.label }}, valid through {{ link.expires_on }}. Views and downloads are logged.</p></div></header>
+{% for st in statuses %}
+<div class="card"><div class="card-head"><h2>{{ st.req.code }} <span class="muted">{{ st.req.title }}</span></h2>{{ pill(st.status, tone(st.status)) }}</div>
+<p class="small muted m0">{% if st.last_performed %}Last performed {{ st.last_performed }}{% endif %}{% if st.due %} · due {{ st.due }}{% endif %}{% if st.na %} · Not applicable: {{ st.na.reason }}{% endif %}</p>
+{% set items = by_req.get(st.req.id, []) %}
+{% if items %}<div class="scroll-x"><table><tr><th>Date</th><th>Evidence</th><th>SHA-256</th><th></th></tr>
+{% for e in items %}<tr><td class="nowrap">{{ e.performed_on }}</td><td>{{ e.title }}{% if e.asset %} <span class="muted">({{ e.asset.name }})</span>{% endif %}{% if e.description %}<div class="small muted">{{ e.description }}</div>{% endif %}</td>
+<td class="small mono">{{ (e.sha256 or '')[:16] }}{% if e.sha256 %}…{% endif %}</td>
+<td>{% if e.stored_name %}<a class="btn secondary" href="/auditor/{{ token }}/evidence/{{ e.id }}">{{ icon('download', 14) }} {{ e.file_name }}</a>{% endif %}</td></tr>{% endfor %}
+</table></div>{% else %}<p class="small muted m0">No evidence on file.</p>{% endif %}
+</div>{% endfor %}
+<p class="small muted">PrismCIP · <a href="{{ source_url }}">Source code</a> (AGPL-3.0)</p>
+</main>
+{% endblock %}
