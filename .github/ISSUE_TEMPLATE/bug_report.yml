@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in PrismCIP doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't paste real asset names, IP addresses, account names or evidence. Use made-up values."
+  - type: input
+    id: version
+    attributes: {label: Version or commit}
+    validations: {required: true}
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is it running?
+      options: [Docker, Python / uvicorn, Hosted]
+  - type: textarea
+    id: what
+    attributes: {label: "What happened, and what did you expect?"}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}

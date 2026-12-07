@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf_field, pill, icon with context %}
+{% block title %}Auditor links{% endblock %}
+{% block content %}
+<header class="head"><div><h1>Auditor links</h1>
+<p class="sub">Give your Regional Entity's audit team read-only access to requirement statuses and current evidence, without an account. Links expire after at most {{ max_days }} days and can be revoked. Every view and download is in the activity log, and a downloaded file is locked so it can only be superseded.</p></div></header>
+
+<div class="card"><div class="card-head"><h2>New link</h2></div>
+<form method="post" action="/auditor-links" class="stack">{{ csrf_field() }}
+<label>Label</label><input type="text" name="label" maxlength="200" placeholder="WECC audit team, 2027 audit" required>
+<label>Expires after (days)</label><input type="number" name="days" min="1" max="{{ max_days }}" value="14">
+<div class="actions"><button>{{ icon('check', 16) }} Create link</button></div></form></div>
+
+<div class="card"><div class="card-head"><h2>Links</h2></div>
+{% if links %}<div class="scroll-x"><table><tr><th>Label</th><th>Expires</th><th>Views</th><th>Last used</th><th>Status</th><th></th></tr>
+{% for l in links %}<tr><td>{{ l.label }}<div class="small muted">by {{ l.created_by }}</div></td><td>{{ l.expires_on }}</td><td>{{ l.uses or 0 }}</td>
+<td>{{ l.last_used_at.strftime('%Y-%m-%d %H:%M') if l.last_used_at else '—' }}</td>
+<td>{% if l.revoked_at %}{{ pill('Revoked', 'neutral') }}{% elif l.expires_on < today %}{{ pill('Expired', 'neutral') }}{% else %}{{ pill('Active', 'ok') }}{% endif %}</td>
+<td>{% if not l.revoked_at and l.expires_on >= today %}<form method="post" action="/auditor-links/{{ l.id }}/revoke" class="inline">{{ csrf_field() }}<button class="secondary">Revoke</button></form>{% endif %}</td></tr>{% endfor %}
+</table></div>{% else %}<p class="small muted m0">No links yet.</p>{% endif %}</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+# Try PrismCIP locally with a made-up co-op loaded:
+#   docker compose -f docker-compose.demo.yml up --build
+# then open http://localhost:8000 and sign in as demo@prismcip.local / demo-password-123.
+# Demo data lives in the container only and disappears when it's removed. Not for real use.
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      PRISMCIP_DEMO: "1"
+      PRISMCIP_BACKUPS: "off"
+      PRISMCIP_REMINDERS: "off"

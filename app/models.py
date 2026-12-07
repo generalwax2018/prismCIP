@@ -302,6 +302,22 @@ class Evidence(Base):
     asset: Mapped[Asset | None] = relationship()
 
 
+class AuditorLink(Base):
+    """Expiring, read-only link for a Regional Entity audit team. Only a SHA-256 of the token is stored."""
+    __tablename__ = "auditor_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"))
+    label: Mapped[str] = mapped_column(String(200))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_on: Mapped[date] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    revoked_by: Mapped[str | None] = mapped_column(String(200))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class AuditLog(Base):
     """Append-only activity trail. The app never updates or deletes these rows."""
     __tablename__ = "audit_log"

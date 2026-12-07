@@ -14,7 +14,7 @@ from .billing import BillingRequired
 from .auth import LoginRequired, PasswordChangeRequired
 from .catalog import seed_requirements
 from .db import Base, SessionLocal, auto_migrate, engine, server_key
-from .routes import account, aidraft, auditreq, backups, board, portfolio, readiness, signup, sso, core, noncompliance, vendorlife, evidence, firewall, inventory, planedit, portal, programs, remote, reports, rsaw, signoffs
+from .routes import account, aidraft, auditor, categorize, auditreq, backups, board, portfolio, readiness, signup, sso, core, noncompliance, vendorlife, evidence, firewall, inventory, planedit, portal, programs, remote, reports, rsaw, signoffs
 from .web import render
 
 
@@ -62,6 +62,9 @@ async def lifespan(_app):
         from .members import ensure_memberships
         ensure_memberships(db)
     chain.seal_pending()  # chains entries written before the hash chain existed, in their original order
+    if os.environ.get("PRISMCIP_DEMO", "0") == "1":
+        from scripts import seed_demo
+        seed_demo.main()  # no-op when the demo co-op is already loaded
     task = None
     if os.environ.get("PRISMCIP_REMINDERS", "on") != "off" or os.environ.get("PRISMCIP_BACKUPS", "on") != "off":
         task = asyncio.create_task(_daily_loop())
@@ -121,5 +124,5 @@ def healthz():
 
 
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
-for r in (account.router, aidraft.router, signup.router, sso.router, portfolio.router, readiness.router, board.router, backups.router, vendorlife.router, noncompliance.router, auditreq.router, core.router, remote.router, inventory.router, evidence.router, reports.router, signoffs.router, rsaw.router, planedit.router, programs.router, portal.router, firewall.router):
+for r in (account.router, aidraft.router, auditor.router, categorize.router, signup.router, sso.router, portfolio.router, readiness.router, board.router, backups.router, vendorlife.router, noncompliance.router, auditreq.router, core.router, remote.router, inventory.router, evidence.router, reports.router, signoffs.router, rsaw.router, planedit.router, programs.router, portal.router, firewall.router):
     app.include_router(r)

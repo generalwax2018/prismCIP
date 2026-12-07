@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: prismcip
+          POSTGRES_PASSWORD: prismcip
+          POSTGRES_DB: prismcip
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U prismcip" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-postgres.txt -r requirements-dev.txt
+      - name: Start against Postgres and seed the demo
+        env:
+          PRISMCIP_DATABASE_URL: postgresql+psycopg://prismcip:prismcip@localhost:5432/prismcip
+          PRISMCIP_DATA_DIR: ${{ runner.temp }}/data
+        run: |
+          python -m scripts.seed_demo
+          python -c "from fastapi.testclient import TestClient; from app.main import app; c = TestClient(app).__enter__(); r = c.get('/login'); assert r.status_code == 200, r.status_code"
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r requirements.txt -r requirements-postgres.txt --strict
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t prismcip:ci .
+      - name: Demo container answers
+        run: |
+          docker run -d --name demo -p 8000:8000 -e PRISMCIP_DEMO=1 prismcip:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/login >/dev/null && exit 0; sleep 2; done
+          docker logs demo; exit 1

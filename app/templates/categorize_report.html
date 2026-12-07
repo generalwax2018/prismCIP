@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CIP-002 categorization screening — {{ org.name }}</title>
+<style>body{font:14px/1.45 system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#1b2330}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd3dc;padding:6px 8px;text-align:left;vertical-align:top}
+.muted{color:#5b6676}h1{font-size:20px}h2{font-size:16px;margin-top:24px}</style></head><body>
+<h1>CIP-002 impact categorization screening</h1>
+<p>{{ org.name }}{% if org.ncr_id %} ({{ org.ncr_id }}){% endif %} · {{ at.strftime('%Y-%m-%d %H:%M') }} UTC · prepared by {{ by }}</p>
+<p><b>Result: {{ result.headline }}.</b> {{ result.detail }}</p>
+<p class="muted">Screening aid built from paraphrased CIP-002-5.1a criteria. Not a determination; the registered entity is responsible for its categorization.</p>
+<h2>Registered functions</h2><p>{{ functions|join(', ') or 'None selected' }}</p>
+{% for title, rows in (('High impact criteria', high), ('Medium impact criteria', medium), ('R1.1 asset kinds', low)) %}
+<h2>{{ title }}</h2><table><tr><th>Criterion</th><th>Question</th><th>Answer</th></tr>
+{% for k, c, t in rows %}<tr><td>{{ c }}</td><td>{{ t }}</td><td>{{ {'yes':'Yes','no':'No','unsure':'Not sure'}[result.answers[k]] }}</td></tr>{% endfor %}</table>
+{% endfor %}
+<h2>Assets recorded in PrismCIP</h2>
+{% if assets %}<ul>{% for a in assets %}<li>{{ a.name }} ({{ a.asset_type }})</li>{% endfor %}</ul>{% else %}<p>None yet.</p>{% endif %}
+</body></html>

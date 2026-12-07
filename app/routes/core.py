@@ -203,7 +203,7 @@ def settings(request: Request, user: User = Depends(current_user), db: Session =
     from ..auth import is_platform_admin
     from .. import ai
     return render(request, "settings.html", user, org=user.org, roles=ROLES, ai_server=ai.server_configured(),
-                  ai_model=ai.model(),
+                  ai_model=ai.model(), ai_where=ai.describe(),
                   platform_admin=is_platform_admin(db, user), last_backup=backup.latest_info(),
                   reminder_items=reminders.pending(db, user.org), mail_status=mailer.describe(),
                   members=members_of(db, user.org_id),

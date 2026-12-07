@@ -68,7 +68,7 @@
 </div>
 
 {% if ai_server %}<div class="card"><div class="card-head"><h2>AI drafting</h2>{{ pill('On', 'ok') if org.ai_enabled else pill('Off', 'neutral') }}</div>
-<p class="small muted m0">Adds "Suggest with AI" to plan sections and RSAW responses. To draft, PrismCIP sends the requirement, your record-based summary, evidence titles and dates, asset names and the current text to {{ ai_model }} at the AI provider. Files, email addresses and account names aren't sent. Suggestions wait for a person to accept them; each request and decision is in the activity log.</p>
+<p class="small muted m0">Adds "Suggest with AI" to plan sections and RSAW responses. To draft, PrismCIP sends the requirement, your record-based summary, evidence titles and dates, asset names and the current text to {{ ai_where }}. Files, email addresses and account names aren't sent. Suggestions wait for a person to accept them; each request and decision is in the activity log.</p>
 {% if user.role == 'admin' %}<form method="post" action="/settings/ai" class="stack">{{ csrf_field() }}
 <label class="check"><input type="checkbox" name="ai_enabled" {{ 'checked' if org.ai_enabled }}> Turn on AI drafting for {{ org.name }}</label>
 <div class="actions"><button class="secondary">Save</button></div></form>{% endif %}</div>{% endif %}

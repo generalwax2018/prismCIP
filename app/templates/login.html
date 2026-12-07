@@ -6,6 +6,8 @@
   <h1>Sign in</h1>
   <p class="sub">PrismCIP · NERC CIP low impact compliance.</p>
   {% if notice %}<p class="small" role="status">{{ notice }}</p>{% endif %}
+  {% if demo_mode %}<p class="small demo-note" role="note">Demo mode: sign in as <code>demo@prismcip.local</code> /
+    <code>demo-password-123</code>. Data here is made up and is not kept.</p>{% endif %}
   {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
   <label>Email</label><input type="email" name="email" required autofocus>
   <label>Password</label><input type="password" name="password" required>
@@ -13,5 +15,6 @@
   <p class="small muted"><a href="/forgot">Forgot password?</a></p>
   {% if hosted %}<p class="small muted">New here? <a href="/signup">Start a free trial</a></p>{% endif %}
   {% if sso %}<a class="btn secondary sso-btn" href="/login/sso">Sign in with single sign-on</a>{% endif %}
+  <p class="small muted"><a href="{{ source_url }}">Source code</a> · AGPL-3.0</p>
 </form>
 {% endblock %}

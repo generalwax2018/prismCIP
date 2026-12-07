@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf_field, pill, icon with context %}
+{% block title %}CIP-002 categorization{% endblock %}
+{% macro q(key, crit, text) %}
+<tr><td><span class="small muted">{{ crit }}</span> {{ text }}</td>
+<td class="nowrap">{% for v, label in (('yes', 'Yes'), ('no', 'No'), ('unsure', 'Not sure')) %}
+<label class="inline-radio"><input type="radio" name="{{ key }}" value="{{ v }}" {{ 'checked' if answers.get(key, 'unsure') == v }}{{ ' disabled' if user.role == 'viewer' }}> {{ label }}</label>
+{% endfor %}</td></tr>
+{% endmacro %}
+{% block content %}
+<header class="head"><div><h1>CIP-002 categorization</h1>
+<p class="sub">Answer these to check whether your BES Cyber Systems are low impact, which is what PrismCIP covers, or whether something meets a medium or high impact criterion. The criteria are paraphrased and simplified from CIP-002-5.1a Attachment 1. This is a screening aid for your CIP Senior Manager, not a determination; confirm anything unclear with your Regional Entity or Planning Coordinator.</p></div></header>
+
+{% if result %}<div class="card" id="result"><div class="card-head"><h2>Result</h2>{{ pill(result.headline, result.tone) }}</div>
+<p>{{ result.detail }}</p>
+{% if result.hits %}<p class="small"><b>Criteria met:</b></p><ul class="small">{% for c, t in result.hits %}<li><b>{{ c }}</b> {{ t }}</li>{% endfor %}</ul>{% endif %}
+{% if result.low_assets and result.level != 'none' %}<p class="small"><b>Asset kinds with low impact BES Cyber Systems (R1.1):</b> {{ result.low_assets|map('last')|join('; ') }}.
+{% if result.level == 'low' %}{% if assets %}You have {{ assets|length }} asset(s) listed in <a href="/assets">Assets</a>.{% else %}<a href="/assets/new">Add them to Assets</a> to build your R1.3 list.{% endif %}{% endif %}</p>{% endif %}
+{% if result.unsure %}<p class="small"><b>To confirm:</b></p><ul class="small">{% for c, t in result.unsure %}<li><b>{{ c }}</b> {{ t }}</li>{% endfor %}</ul>{% endif %}
+<p class="small muted m0">Last saved {{ saved_at }} by {{ saved_by }}.</p></div>{% endif %}
+
+<form method="post" action="/categorize" class="stack">{{ csrf_field() }}
+<div class="card"><div class="card-head"><h2>1. Registered functions</h2></div>
+<p class="small muted m0">From your NERC Compliance Registry entry.</p>
+<div class="checks">{% for k, label in all_functions %}<label class="inline-radio"><input type="checkbox" name="fn_{{ k }}" {{ 'checked' if k in functions }}{{ ' disabled' if user.role == 'viewer' }}> {{ k }} <span class="muted">{{ label }}</span></label>{% endfor %}</div></div>
+
+<div class="card"><div class="card-head"><h2>2. High impact criteria</h2></div>
+<div class="scroll-x"><table>{% for k, c, t in high %}{{ q(k, c, t) }}{% endfor %}</table></div></div>
+
+<div class="card"><div class="card-head"><h2>3. Medium impact criteria</h2></div>
+<div class="scroll-x"><table>{% for k, c, t in medium %}{{ q(k, c, t) }}{% endfor %}</table></div></div>
+
+<div class="card"><div class="card-head"><h2>4. Assets you own or operate (R1.1)</h2></div>
+<p class="small muted m0">Do you have any of these?</p>
+<div class="scroll-x"><table>{% for k, c, t in low %}{{ q(k, c, t) }}{% endfor %}</table></div></div>
+
+{% if user.role != 'viewer' %}<div class="actions">
+<button class="secondary" name="file" value="0">Save answers</button>
+<button name="file" value="1">{{ icon('check', 16) }} Save and file as evidence</button></div>{% endif %}
+</form>
+{% endblock %}
