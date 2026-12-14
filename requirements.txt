@@ -1,8 +1,8 @@
 # Pinned for reproducible installs. Dependabot (.github/dependabot.yml) proposes updates; CI runs the tests and
 # pip-audit on every change.
-fastapi==0.165.2
+fastapi==0.167.0
 starlette==1.10.0
-uvicorn==0.55.0
+uvicorn==0.56.0
 sqlalchemy==2.1.10
 jinja2==3.1.6
 itsdangerous==2.2.0
